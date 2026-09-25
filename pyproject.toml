@@ -1,0 +1,32 @@
+[tool.poetry]
+package-mode = false
+
+[project]
+name = "toa-flux-cam"
+version = "0.1.0"
+description = "Libera L2 split-shortwave top-of-atmosphere irradiance using Camera angular distribution models."
+authors = [
+    {name = "Mark T Richardson",email = "markr@jpl.nasa.gov"},
+    {name = "Maria Z Hakuba",email = "maria.z.hakuba@jpl.nasa.gov"}
+]
+readme = "README.md"
+requires-python = ">=3.11,<4"
+dependencies = [
+    "libera-utils (>=5.9.2,<6.0.0)",
+    "numpy (~=1.26.4)",
+    "xarray (~=2025.12.0)",
+    "scipy (~=1.17.0)",
+    "pyyaml (~=6.0.3)",
+    "cloudpathlib (~=0.23.0)",
+    "netcdf4 (~=1.7.2)"
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "spyder-kernels (>=3.1.5,<4.0.0)",
+    "matplotlib (>=3.8.0,<4.0.0)"
+]

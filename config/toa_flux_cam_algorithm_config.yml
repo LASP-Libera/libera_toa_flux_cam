@@ -1,0 +1,77 @@
+# config/algorithm_config.yml
+mode: "CAM"  # Options: "CAM", "IMAGER", todo: RANDOMISED_TEST or similar
+
+use_dummy_adm_interpolation: True # this should be temporary; clean this up 
+
+# SW files are fixed and versions are tracked in here.
+SW-ADM-CAM: "SW_ADM_OSSE_20160801-20160801_ERBE-ang-bins_ERBE-scene-types.nc" 
+SW-ADM-IMAGER: "SW_ADM_OSSE_20160801-20160801_CERES-TRMM-ang-bins_CERES-TRMM-scene-types.nc"
+
+# ADM height scaling. spherical_earth_5371 means 5371km radius assumed.
+#adm_height_method: "spherical_earth_6371"
+
+# how to interpolate the ADM values. Can be linear, cos, log.
+adm_sza_interpolation: "linear"
+adm_vza_interpolation: "linear"
+adm_raa_interpolation: "linear"
+adm_cloud_fraction_interpolation: "linear"
+
+# angles below this distance from sun glint will be flagged.
+sunglint_angle_limit: 30
+
+sources:
+  CAM:
+    sw_adm_file_key: "SW-ADM"
+    vis_adm_file_key: "VIS-ADM"
+    fmatch_file_key: "FMATCH-CAM"
+    scene_id_file_key: "SCENE-ID-CAM"
+    unf_rad_file_key: "UNF-RAD-CAM"
+    adm_lut_type: "cam_3d_table"  # Maps (SZA, VZA, RAZ, CloudFrac)
+    # Primary variable choices: [Source File Key, Variable Name]
+    required_variables:
+      latitude: ["FMATCH-CAM", "latitude"]
+      longitude: ["FMATCH-CAM", "longitude"]
+      cloud_fraction: ["SCENE-ID-CAM", "cloud_fraction"]
+      solar_zenith_angle: ["FMATCH-CAM", "solar_zenith_angle"]
+      viewing_zenith_angle: ["FMATCH-CAM", "viewing_zenith_angle"]
+      relative_azimuth_angle: ["FMATCH-CAM", "relative_azimuth_angle"]
+      sw_unfiltered_radiance: ["UNF-RAD-CAM", "shortwave_unfiltered_radiance"]
+      nir_unfiltered_radiance: ["UNF-RAD-CAM", "split_shortwave_unfiltered_radiance"]
+      sw_unfiltered_radiance_error: ["UNF-RAD-CAM", "shortwave_unfiltered_radiance_error"]
+      nir_unfiltered_radiance_error: ["UNF-RAD-CAM", "split_shortwave_unfiltered_radiance_error"]
+      igbp_surface_type: ["SCENE-ID-CAM", "igbp_surface_type"]
+      scene_id_quality_flag: ["SCENE-ID-CAM", "Quality_Flag"]
+      fmatch_quality_flag: ["FMATCH-CAM", "q_flags"]
+      unf_rad_quality_flag: ["UNF-RAD-CAM", "quality_flags"]
+      sunglint_angle: ["FMATCH-CAM", "sunglint_angle"]
+      # try using RAIDOMETER_TIME from FMATCH-CAM
+      RADIOMETER_TIME: ["FMATCH-CAM", "RADIOMETER_TIME"]
+
+    # ----------------------------------------------------
+    # Verification & Fallback Rules
+    # ----------------------------------------------------
+    checks:
+      # STRICT CHECK: Must match exactly across files, or raise ValueError
+      strict_coordinate_sync:
+        variables: ["latitude", "longitude"]
+        files_to_compare: ["FMATCH-CAM", "UNF-RAD-CAM"]
+        tolerance: 1e-5  # Floating point tolerance
+
+      # WARNING CHECK: Log differences, but proceed with default (FMATCH)
+      soft_variable_comparison:
+        cloud_fraction:
+          primary: ["FMATCH-CAM", "cloud_fraction_camera"]
+          comparison: ["SCENE-ID-CAM", "cloud_fraction"]
+          max_allowed_diff: 0.05  # Log warning if discrepancy > 5%
+
+  IMAGER:
+    adm_file_key: "ADM-IMAGER"
+    fmatch_file_key: "FMATCH-IMAGER"
+    required_variables:
+      cloud_fraction: "imager_cld_frac"
+      cloud_phase: "imager_cld_phase"
+      cloud_tau: "imager_cld_opt_depth"
+      solar_zenith: "sza"
+      viewing_zenith: "vza"
+      relative_azimuth: "raz"
+    adm_lut_type: "imager_5d_table" # Maps (SZA, VZA, RAZ, CloudFrac, Phase, Tau)
