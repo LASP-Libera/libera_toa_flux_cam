@@ -75,30 +75,30 @@ surface_index = {
 
 def create_manifest_dict(input_manifest):
     """
-    Parses an input_manifest object into a dictionary keyed by the target 
-    descriptor segment extracted from each filename.
-    
+    Parses an input_manifest object into a dictionary keyed by the product
+    name segment of each Libera filename.
+
+    For example, ``LIBERA_AUX_FMATCH-CAM_V0-1-0_<start>_<end>_<revision>.nc``
+    gives ``FMATCH-CAM`` and the version-partitioned
+    ``LIBERA_AUX_ADM-CAM_V0-1-0_<revision>.nc`` gives ``ADM-CAM``.
+
     Parameters
     ----------
-    input_manifest : object
-        Manifest object containing a list of file objects in `.files`.
-        
+    input_manifest : Manifest
+        Manifest object whose `.files` is a list of absolute path strings.
+
     Returns
     -------
     dict
-        Dictionary mapping file descriptor keys (e.g. 'FMATCH-CAM') to 
-        their corresponding file objects.
+        Dictionary mapping file keys (e.g. 'FMATCH-CAM') to their file path
+        strings.
     """
-    
+
     manifest_dict = {}
-    for file_obj in input_manifest.files:
-        if 'ADM' in file_obj.filename:
-            key = file_obj.filename.split('/')[-1].split('_')[0]
-        else:
-            key = file_obj.filename.split('_')[-5]
-        
-        manifest_dict[key] = file_obj
-    
+    for file_path in input_manifest.files:
+        key = Path(str(file_path)).name.split('_')[2]
+        manifest_dict[key] = file_path
+
     return manifest_dict
 
 
@@ -156,8 +156,7 @@ def load_adm(manifest_files: dict, algo_config: dict) -> xr.Dataset:
     Parameters
     ----------
     manifest_files : dict
-        Dictionary mapping file keys (e.g. 'ADM') to ManifestFileRecord objects
-        or file path strings.
+        Dictionary mapping file keys (e.g. 'ADM-CAM') to file path strings.
     use_dummy : bool, default=True
         Interim toggle to patch legacy ADM structures into the expected schema 
         (adds required intensity 'I' and flux 'F' variables).
@@ -176,13 +175,13 @@ def load_adm(manifest_files: dict, algo_config: dict) -> xr.Dataset:
         # Load the NetCDF dataset
         sw_adm = xr.open_dataset(file_handle).load()
     
-    for adm_k_case in [ 'VIS-ADM', 'VIS' ]:
-        if adm_k_case in manifest_files:
-            adm_k = adm_k_case
-            continue
-    
-    # this will fail if adm_k is not one of the above.
-    with smart_open(manifest_files[adm_k].filename) as file_handle:
+    if 'ADM-CAM' not in manifest_files:
+        raise KeyError(
+            f"No VIS ADM file found in input manifest. Expected the key "
+            f"'ADM-CAM', found {list(manifest_files)}."
+        )
+
+    with smart_open(manifest_files['ADM-CAM']) as file_handle:
         # Load the NetCDF dataset
         vis_adm = xr.open_dataset(file_handle).load()
 
@@ -300,7 +299,7 @@ def read_orbit_input_data(manifest_files, algo_config: dict) -> dict:
     ----------
     manifest_files : dict
         Dictionary mapping input file keys (e.g., 'FMATCH-CAM', 'UNF-RAD-CAM') to 
-        manifest file record objects (containing a `.filename` attribute) or path strings.
+        file path strings.
     algo_config : dict
         The parsed algorithm configuration dictionary loaded from `algorithm_config.yml`,
         containing processing mode details, variable mappings, and verification rules.
@@ -391,7 +390,7 @@ def load_raw_netcdfs(
     ----------
     manifest_files : dict
         Dictionary mapping file keys (e.g. 'FMATCH-CAM', 'UNF-RAD-CAM') to
-        ManifestFileRecord objects (or string paths).
+        file path strings.
     algo_config : dict
         Parsed algorithm configuration.
 
@@ -438,8 +437,7 @@ def load_raw_netcdfs(
             logger.error(msg)
             raise KeyError(msg)
 
-        record = manifest_files[file_key]
-        file_path = getattr(record, "filename", record)
+        file_path = manifest_files[file_key]
 
         try:
             with xr.open_dataset(file_path, engine="netcdf4") as ds:
