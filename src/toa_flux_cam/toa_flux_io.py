@@ -440,19 +440,20 @@ def load_raw_netcdfs(
         file_path = manifest_files[file_key]
 
         try:
-            with xr.open_dataset(file_path, engine="netcdf4") as ds:
-                # Validate variable existence within dataset
-                missing_vars = needed_vars - set(ds.data_vars) - set(ds.coords)
-                if missing_vars:
-                    msg = (
-                        f"File key '{file_key}' ({file_path}) is missing expected "
-                        f"variables: {missing_vars}"
-                    )
-                    logger.error(msg)
-                    raise KeyError(msg)
-                
-                # Load only the required variables in a single pass
-                datasets[file_key] = ds[list(needed_vars)].load()
+            with smart_open(file_path) as file_handle:
+                with xr.open_dataset(file_handle) as ds:
+                    # Validate variable existence within dataset
+                    missing_vars = needed_vars - set(ds.data_vars) - set(ds.coords)
+                    if missing_vars:
+                        msg = (
+                            f"File key '{file_key}' ({file_path}) is missing expected "
+                            f"variables: {missing_vars}"
+                        )
+                        logger.error(msg)
+                        raise KeyError(msg)
+                    
+                    # Load only the required variables in a single pass
+                    datasets[file_key] = ds[list(needed_vars)].load()
 
         except Exception:
             # logger.exception automatically appends the active traceback to the log file
